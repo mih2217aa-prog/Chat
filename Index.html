@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Phantom — Анонимный мессенджер</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js" onerror="
+  var s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/crypto-js@4.2.0/crypto-js.min.js';
+  document.head.appendChild(s);
+"></script>
+<style>
+  :root {
+    --bg-deep:     #0a0b0d;
+    --bg-panel:    #111318;
+    --bg-card:     #181c22;
+    --bg-input:    #1e232c;
+    --bg-msg-out:  #1a2e4a;
+    --bg-msg-in:   #1c2128;
+    --accent:      #3d9eff;
+    --accent-dim:  #1a4a7a;
+    --accent-glow: rgba(61,158,255,0.18);
+    --text-primary:#e8edf5;
+    --text-second: #6e7a8a;
+    --text-dim:    #404855;
+    --border:      rgba(255,255,255,0.06);
+    --radius-msg:  18px;
+    --font-main:   -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font-mono:   'SF Mono', 'Fira Code', 'Consolas', 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: var(--font-main);
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+
+
+  /* ════════════════════════════════
+     LOGIN SCREEN
+  ════════════════════════════════ */
+  #login-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100dvh;
+    padding: 24px;
+    gap: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(61,158,255,0.08) 0%, transparent 70%),
+                var(--bg-deep);
+  }
+
+  .logo-mark {
+    width: 64px; height: 64px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, var(--accent-dim), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+    box-shadow: 0 0 40px var(--accent-glow);
+    margin-bottom: 20px;
+    animation: float 4s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%,100% { transform: translateY(0); }
+    50%      { transform: translateY(-6px); }
+  }
+
+  .login-title {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+  }
+
+  .login-subtitle {
+    font-size: 13px;
+    color: var(--text-second);
+    margin-bottom: 40px;
+    text-align: center;
+  }
+
+  .login-form {
+    width: 100%;
+    max-width: 380px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .field-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-second);
+    margin-bottom: 6px;
+  }
+
+  .field-wrap { display: flex; flex-direction: column; }
+
+  input[type="text"], input[type="password"] {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text-primary);
+    font-family: var(--font-main);
+    font-size: 16px; /* prevent zoom on iOS */
+    padding: 14px 16px;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+    width: 100%;
+  }
+
+  input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .seed-input {
+    font-family: var(--font-mono) !important;
+    font-size: 14px !important;
+    letter-spacing: 0.04em;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    font-family: var(--font-main);
+    font-weight: 600;
+    font-size: 16px;
+    border: none;
+    border-radius: 12px;
+    padding: 15px;
+    cursor: pointer;
+    transition: opacity .2s, transform .1s, box-shadow .2s;
+    box-shadow: 0 4px 20px rgba(61,158,255,0.3);
+    margin-top: 6px;
+  }
+
+  .btn-primary:hover  { opacity: .9; }
+  .btn-primary:active { transform: scale(.98); }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+  .login-hint {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 18px;
+    line-height: 1.6;
+    max-width: 320px;
+  }
+
+  /* ════════════════════════════════
+     CHAT SCREEN
+  ════════════════════════════════ */
+  #chat-screen {
+    display: none;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  /* HEADER */
+  .chat-header {
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    backdrop-filter: blur(12px);
+  }
+
+  .header-avatar {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent-dim), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 16px;
+    flex-shrink: 0;
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+
+  .header-info { flex: 1; min-width: 0; }
+
+  .header-name {
+    font-weight: 600;
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-status {
+    font-size: 12px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50%      { opacity: .3; }
+  }
+
+  .header-actions { display: flex; gap: 8px; }
+
+  .icon-btn {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text-second);
+    cursor: pointer;
+    padding: 8px;
+    display: flex; align-items: center; justify-content: center;
+    transition: color .2s, background .2s;
+    font-size: 14px;
+    font-family: var(--font-mono);
+  }
+
+  .icon-btn:hover { color: var(--text-primary); background: var(--bg-card); }
+
+  /* MESSAGES */
+  #messages-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    scroll-behavior: smooth;
+  }
+
+  #messages-area::-webkit-scrollbar { width: 3px; }
+  #messages-area::-webkit-scrollbar-track { background: transparent; }
+  #messages-area::-webkit-scrollbar-thumb { background: var(--text-dim); border-radius: 2px; }
+
+  .msg-wrap {
+    display: flex;
+    flex-direction: column;
+    max-width: 78%;
+    animation: msgIn .2s ease;
+  }
+
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-wrap.outgoing { align-self: flex-end; align-items: flex-end; }
+  .msg-wrap.incoming { align-self: flex-start; align-items: flex-start; }
+
+  .msg-sender {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 3px;
+    padding: 0 4px;
+  }
+
+  .msg-bubble {
+    padding: 10px 14px;
+    border-radius: var(--radius-msg);
+    font-size: 14.5px;
+    line-height: 1.5;
+    word-break: break-word;
+    position: relative;
+  }
+
+  .outgoing .msg-bubble {
+    background: var(--bg-msg-out);
+    border-bottom-right-radius: 4px;
+    border: 1px solid rgba(61,158,255,0.15);
+  }
+
+  .incoming .msg-bubble {
+    background: var(--bg-msg-in);
+    border-bottom-left-radius: 4px;
+    border: 1px solid var(--border);
+  }
+
+  .msg-time {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 3px;
+    padding: 0 4px;
+  }
+
+  /* Date separator */
+  .date-sep {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 8px;
+    color: var(--text-dim);
+    font-size: 11px;
+  }
+
+  .date-sep::before, .date-sep::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* System messages */
+  .sys-msg {
+    align-self: center;
+    background: rgba(255,255,255,0.04);
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-size: 11.5px;
+    color: var(--text-second);
+    margin: 8px 0;
+    font-style: italic;
+  }
+
+  /* Decryption error */
+  .decrypt-error {
+    font-style: italic;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+
+  /* INPUT BAR */
+  .input-bar {
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  #msg-input {
+    flex: 1;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    color: var(--text-primary);
+    font-family: var(--font-main);
+    font-size: 16px;
+    line-height: 1.45;
+    padding: 10px 16px;
+    resize: none;
+    outline: none;
+    max-height: 120px;
+    overflow-y: auto;
+    transition: border-color .2s;
+  }
+
+  #msg-input:focus { border-color: var(--accent); }
+  #msg-input::placeholder { color: var(--text-dim); }
+
+  #send-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: transform .1s, box-shadow .2s;
+    box-shadow: 0 2px 12px rgba(61,158,255,0.4);
+  }
+
+  #send-btn:active { transform: scale(.92); }
+  #send-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  #send-btn svg { width: 20px; height: 20px; fill: #fff; }
+
+  /* TOAST */
+  #toast {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-size: 13px;
+    color: var(--text-primary);
+    opacity: 0;
+    transition: opacity .3s, transform .3s;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 1000;
+  }
+
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  #toast.error { border-color: #ff4d4f; color: #ff7875; }
+  #toast.success { border-color: #52c41a; color: #73d13d; }
+
+  /* LOADING overlay in messages */
+  .loading-dots {
+    align-self: center;
+    display: flex;
+    gap: 5px;
+    padding: 20px;
+  }
+
+  .loading-dots span {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    animation: dot 1.2s infinite;
+  }
+
+  .loading-dots span:nth-child(2) { animation-delay: .2s; }
+  .loading-dots span:nth-child(3) { animation-delay: .4s; }
+
+  @keyframes dot {
+    0%,80%,100% { transform: scale(0.7); opacity: .4; }
+    40%          { transform: scale(1);   opacity: 1; }
+  }
+
+  /* Encryption badge */
+  .enc-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 10.5px;
+    color: var(--text-dim);
+    padding: 6px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-deep);
+  }
+</style>
+</head>
+<body>
+
+<!-- ─────────────── LOGIN ─────────────── -->
+<div id="login-screen" style="display:flex">
+  <div class="logo-mark">👻</div>
+  <div class="login-title">Phantom</div>
+  <div class="login-subtitle">Анонимный мессенджер с E2E шифрованием</div>
+
+  <div class="login-form">
+    <div class="field-wrap">
+      <div class="field-label">Ваш псевдоним</div>
+      <input type="text" id="inp-name" placeholder="Анон" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="field-wrap">
+      <div class="field-label">Сид-фраза (ключ шифрования)</div>
+      <input type="password" id="inp-seed" class="seed-input"
+             placeholder="Общая секретная фраза" autocomplete="off" spellcheck="false">
+    </div>
+
+    <button class="btn-primary" id="btn-enter">Войти в чат</button>
+  </div>
+
+  <p class="login-hint">
+    Сид-фраза используется как ключ AES-256 шифрования.<br>
+    Сообщения хранятся зашифрованными в GitHub Gist.<br>
+    Сервер не знает ничего о содержимом переписки.
+  </p>
+</div>
+
+<!-- ─────────────── CHAT ─────────────── -->
+<div id="chat-screen">
+  <div class="chat-header">
+    <div class="header-avatar" id="hdr-avatar">P</div>
+    <div class="header-info">
+      <div class="header-name" id="hdr-name">Phantom Chat</div>
+      <div class="header-status">
+        <div class="status-dot"></div>
+        <span id="hdr-status">E2E зашифровано</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btn-refresh" title="Обновить">↻</button>
+      <button class="icon-btn" id="btn-logout" title="Выйти">✕</button>
+    </div>
+  </div>
+
+  <div id="messages-area">
+    <div class="loading-dots" id="loading-indicator">
+      <span></span><span></span><span></span>
+    </div>
+  </div>
+
+  <div class="input-bar">
+    <textarea id="msg-input" rows="1" placeholder="Сообщение..." maxlength="4000"></textarea>
+    <button id="send-btn" disabled>
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+
+  <div class="enc-badge">🔒 AES-256 · GitHub Gist · No servers</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════
+//  КОНФИГУРАЦИЯ — ВСТАВЬТЕ СВОИ ДАННЫЕ
+// ════════════════════════════════════════════════
+const GITHUB_TOKEN = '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';   // ← ваш GitHub Personal Access Token (scope: gist)
+const GIST_ID      = '8a2978ad37cf04a435b27833bfa086b3';   // ← ID существующего Gist (файл messages.json должен быть в нём)
+
+// Интервал автообновления (мс)
+const POLL_INTERVAL = 5000;
+
+// ════════════════════════════════════════════════
+//  СОСТОЯНИЕ
+// ════════════════════════════════════════════════
+let currentUser  = '';
+let seedPhrase   = '';
+let pollTimer    = null;
+let lastMsgCount = 0;
+let isSending    = false;
+
+// ════════════════════════════════════════════════
+//  УТИЛИТЫ — ШИФРОВАНИЕ
+// ════════════════════════════════════════════════
+function encrypt(text, key) {
+  return CryptoJS.AES.encrypt(text, key).toString();
+}
+
+function decrypt(ciphertext, key) {
+  try {
+    const bytes = CryptoJS.AES.decrypt(ciphertext, key);
+    const result = bytes.toString(CryptoJS.enc.Utf8);
+    if (!result) return null;
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+// ════════════════════════════════════════════════
+//  GITHUB GIST API
+// ════════════════════════════════════════════════
+const GIST_FILE = 'messages.json';
+
+async function gistGet() {
+  const url = `https://api.github.com/gists/${GIST_ID}?_=${Date.now()}`;
+  const resp = await fetch(url, {
+    headers: {
+      'Authorization': `token ${GITHUB_TOKEN}`,
+      'Accept': 'application/vnd.github.v3+json',
+      'Cache-Control': 'no-cache',
+    }
+  });
+  if (!resp.ok) throw new Error(`GitHub API: ${resp.status} ${resp.statusText}`);
+  const data = await resp.json();
+  const raw = data.files?.[GIST_FILE]?.content || '[]';
+  return JSON.parse(raw);
+}
+
+async function gistPatch(messages) {
+  const resp = await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+    method: 'PATCH',
+    headers: {
+      'Authorization': `token ${GITHUB_TOKEN}`,
+      'Accept': 'application/vnd.github.v3+json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      files: {
+        [GIST_FILE]: { content: JSON.stringify(messages) }
+      }
+    })
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(`GitHub API: ${resp.status} — ${err.message || resp.statusText}`);
+  }
+  return resp.json();
+}
+
+// ════════════════════════════════════════════════
+//  RENDER
+// ════════════════════════════════════════════════
+function formatTime(ts) {
+  const d = new Date(ts);
+  return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDate(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return 'Сегодня';
+  const yest = new Date(now); yest.setDate(now.getDate() - 1);
+  if (d.toDateString() === yest.toDateString()) return 'Вчера';
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+}
+
+function renderMessages(messages) {
+  const area = document.getElementById('messages-area');
+  const loader = document.getElementById('loading-indicator');
+
+  // Clear (keep loader)
+  [...area.children].forEach(c => { if (c !== loader) c.remove(); });
+  loader.style.display = 'none';
+
+  if (messages.length === 0) {
+    const sys = document.createElement('div');
+    sys.className = 'sys-msg';
+    sys.textContent = 'Чат пуст. Отправьте первое сообщение!';
+    area.appendChild(sys);
+    return;
+  }
+
+  let lastDate = '';
+
+  messages.forEach(msg => {
+    // Date separator
+    const dateStr = formatDate(msg.ts);
+    if (dateStr !== lastDate) {
+      lastDate = dateStr;
+      const sep = document.createElement('div');
+      sep.className = 'date-sep';
+      sep.textContent = dateStr;
+      area.appendChild(sep);
+    }
+
+    const isMe = msg.sender === currentUser;
+    const wrap = document.createElement('div');
+    wrap.className = `msg-wrap ${isMe ? 'outgoing' : 'incoming'}`;
+
+    if (!isMe) {
+      const senderEl = document.createElement('div');
+      senderEl.className = 'msg-sender';
+      senderEl.textContent = msg.sender;
+      wrap.appendChild(senderEl);
+    }
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+
+    // Decrypt
+    const plain = decrypt(msg.ciphertext, seedPhrase);
+    if (plain === null) {
+      const errSpan = document.createElement('span');
+      errSpan.className = 'decrypt-error';
+      errSpan.textContent = '🔐 Не удалось расшифровать';
+      bubble.appendChild(errSpan);
+    } else {
+      bubble.textContent = plain;
+    }
+
+    const timeEl = document.createElement('div');
+    timeEl.className = 'msg-time';
+    timeEl.textContent = formatTime(msg.ts);
+
+    wrap.appendChild(bubble);
+    wrap.appendChild(timeEl);
+    area.appendChild(wrap);
+  });
+
+  // Auto-scroll
+  area.scrollTop = area.scrollHeight;
+  lastMsgCount = messages.length;
+}
+
+// ════════════════════════════════════════════════
+//  POLL
+// ════════════════════════════════════════════════
+async function poll(silent = false) {
+  try {
+    const messages = await gistGet();
+    if (!silent || messages.length !== lastMsgCount) {
+      renderMessages(messages);
+    }
+    document.getElementById('hdr-status').textContent = 'E2E зашифровано · обновлено ' + new Date().toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'});
+  } catch (e) {
+    if (!silent) showToast('Ошибка сети: ' + e.message, 'error');
+    document.getElementById('hdr-status').textContent = 'Ошибка подключения';
+  }
+}
+
+function startPolling() {
+  poll(false);
+  pollTimer = setInterval(() => poll(true), POLL_INTERVAL);
+}
+
+// ════════════════════════════════════════════════
+//  SEND
+// ════════════════════════════════════════════════
+async function sendMessage(text) {
+  if (isSending || !text.trim()) return;
+  isSending = true;
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+
+  try {
+    const ciphertext = encrypt(text.trim(), seedPhrase);
+    const messages = await gistGet();
+    messages.push({
+      sender: currentUser,
+      ciphertext,
+      ts: Date.now()
+    });
+    await gistPatch(messages);
+    renderMessages(messages);
+    document.getElementById('msg-input').value = '';
+    autoResizeTextarea();
+  } catch (e) {
+    showToast('Ошибка отправки: ' + e.message, 'error');
+  } finally {
+    isSending = false;
+    btn.disabled = false;
+  }
+}
+
+// ════════════════════════════════════════════════
+//  TOAST
+// ════════════════════════════════════════════════
+let toastTimer = null;
+function showToast(msg, type = '') {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.className = ''; }, 3500);
+}
+
+// ════════════════════════════════════════════════
+//  TEXTAREA AUTO-RESIZE
+// ════════════════════════════════════════════════
+function autoResizeTextarea() {
+  const ta = document.getElementById('msg-input');
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+}
+
+// ════════════════════════════════════════════════
+//  ВАЛИДАЦИЯ КОНФИГА
+// ════════════════════════════════════════════════
+function validateConfig() {
+  if (!GITHUB_TOKEN || !GIST_ID) {
+    showToast('⚠ Вставьте GITHUB_TOKEN и GIST_ID в код!', 'error');
+    return false;
+  }
+  return true;
+}
+
+// ════════════════════════════════════════════════
+//  ИНИЦИАЛИЗАЦИЯ UI
+// ════════════════════════════════════════════════
+document.getElementById('btn-enter').addEventListener('click', () => {
+  if (typeof CryptoJS === 'undefined') {
+    showToast('Ошибка: библиотека CryptoJS не загружена. Проверьте интернет-соединение.', 'error');
+    return;
+  }
+  const name = document.getElementById('inp-name').value.trim();
+  const seed = document.getElementById('inp-seed').value;
+
+  if (!name) { showToast('Введите псевдоним', 'error'); return; }
+  if (!seed || seed.length < 4) { showToast('Сид-фраза слишком короткая', 'error'); return; }
+  if (!validateConfig()) return;
+
+  currentUser = name;
+  seedPhrase  = seed;
+
+  // Switch screens
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('chat-screen').style.display  = 'flex';
+
+  // Header
+  document.getElementById('hdr-name').textContent   = `Phantom · ${name}`;
+  document.getElementById('hdr-avatar').textContent  = name[0].toUpperCase();
+
+  startPolling();
+});
+
+// Enter на форме логина
+[document.getElementById('inp-name'), document.getElementById('inp-seed')].forEach(el => {
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('btn-enter').click();
+  });
+});
+
+// Send button
+document.getElementById('send-btn').addEventListener('click', () => {
+  sendMessage(document.getElementById('msg-input').value);
+});
+
+// Textarea: Enter отправляет (Shift+Enter — перенос)
+document.getElementById('msg-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage(e.target.value);
+  }
+});
+
+document.getElementById('msg-input').addEventListener('input', function() {
+  autoResizeTextarea();
+  document.getElementById('send-btn').disabled = !this.value.trim();
+});
+
+// Refresh
+document.getElementById('btn-refresh').addEventListener('click', () => {
+  poll(false);
+  showToast('Обновление...', '');
+});
+
+// Logout
+document.getElementById('btn-logout').addEventListener('click', () => {
+  clearInterval(pollTimer);
+  currentUser = seedPhrase = '';
+  lastMsgCount = 0;
+  document.getElementById('inp-name').value = '';
+  document.getElementById('inp-seed').value = '';
+  document.getElementById('messages-area').innerHTML =
+    '<div class="loading-dots" id="loading-indicator"><span></span><span></span><span></span></div>';
+  document.getElementById('chat-screen').style.display  = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+});
+</script>
+</body>
+</html>
